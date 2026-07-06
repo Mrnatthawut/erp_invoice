@@ -1,0 +1,14 @@
+@import "tailwindcss";
+
+:root {
+  font-family: "Noto Sans Thai", "Leelawadee UI", system-ui, sans-serif;
+  color: #17212b;
+  background: #f4f7f9;
+  font-synthesis: none;
+}
+
+* { box-sizing: border-box; }
+body { margin: 0; min-width: 320px; }
+button { font: inherit; }
+.dark { color-scheme: dark; }
+

@@ -1,0 +1,12 @@
+.env
+.idea/
+.vscode/
+*.iml
+backend/target/
+frontend/node_modules/
+frontend/dist/
+frontend/.angular/
+coverage/
+*.log
+.DS_Store
+

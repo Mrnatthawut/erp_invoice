@@ -1,0 +1,1290 @@
+@if (!auth.authenticated()) {
+  <main class="login-page">
+    <section class="login-card">
+      <div class="login-brand"><span class="brand-mark">B</span><div><strong>BusinessFlow</strong><small>ERP Thailand</small></div></div>
+      <div><p class="eyebrow">ยินดีต้อนรับ</p><h1>เข้าสู่ระบบ</h1><p>จัดการธุรกิจ บัญชี และภาษีในที่เดียว</p></div>
+      <form (ngSubmit)="login()">
+        <label>อีเมล<input type="email" name="email" [(ngModel)]="email" autocomplete="username" required></label>
+        <label>รหัสผ่าน<input type="password" name="password" [(ngModel)]="password" autocomplete="current-password" required></label>
+        @if (loginError()) { <p class="login-error">{{ loginError() }}</p> }
+        <button pButton type="submit" label="เข้าสู่ระบบ" icon="pi pi-sign-in"
+                [loading]="loginLoading()"></button>
+      </form>
+      <p class="demo-credential">บัญชี Local: owner@businessflow.local / Admin@123</p>
+    </section>
+  </main>
+} @else {
+<div class="app-shell">
+  <button class="scrim" [class.visible]="sidebarOpen()" (click)="sidebarOpen.set(false)"
+          aria-label="ปิดเมนู"></button>
+
+  <aside class="sidebar" [class.open]="sidebarOpen()">
+    <div class="brand">
+      <span class="brand-mark">B</span>
+      <span><strong>BusinessFlow</strong><small>ERP Thailand</small></span>
+    </div>
+    <nav aria-label="เมนูหลัก">
+      @for (item of navigation; track item.label; let first = $first) {
+        <button class="nav-item" [class.active]="activeModule() === item.key"
+                (click)="selectModule(item.key)">
+          <i class="pi {{ item.icon }}"></i>
+          <span>{{ item.label }}</span>
+          @if (item.badge) { <span class="badge">{{ item.badge }}</span> }
+        </button>
+      }
+    </nav>
+    <div class="sidebar-footer">
+      @for (item of utilityNavigation; track item.key) {
+        <button class="nav-item" [class.active]="activeModule() === item.key"
+                (click)="selectModule(item.key)">
+          <i class="pi {{ item.icon }}"></i><span>{{ item.label }}</span>
+        </button>
+      }
+    </div>
+  </aside>
+
+  <section class="workspace">
+    <header class="topbar">
+      <button pButton text rounded icon="pi pi-bars" class="menu-button"
+              (click)="sidebarOpen.set(true)" aria-label="เปิดเมนู"></button>
+      <button class="company-switcher">
+        <span class="company-avatar">สอ</span>
+        <span><strong>{{ auth.companyName() }}</strong><small>สำนักงานใหญ่ · FY 2569</small></span>
+        <i class="pi pi-chevron-down"></i>
+      </button>
+      <div class="topbar-actions">
+        <button pButton text rounded icon="pi pi-search" aria-label="ค้นหา"></button>
+        <button pButton text rounded [icon]="darkMode() ? 'pi pi-sun' : 'pi pi-moon'"
+                (click)="toggleTheme()" aria-label="สลับธีม"></button>
+        <button pButton text rounded icon="pi pi-bell" [label]="notifications().length ? notifications().length.toString() : ''"
+                aria-label="การแจ้งเตือน" (click)="selectModule('notifications')"></button>
+        <button class="user-avatar" (click)="auth.logout()" title="ออกจากระบบ">ณล</button>
+      </div>
+    </header>
+
+    <main>
+      @if (apiError()) {
+        <div class="api-error" role="alert">
+          <i class="pi pi-exclamation-triangle"></i>
+          <span>{{ apiError() }}</span>
+          <button pButton text label="ลองใหม่" icon="pi pi-refresh"
+                  (click)="loadDashboard()"></button>
+        </div>
+      }
+      @if (activeModule() === 'dashboard') {
+      <div class="page-heading">
+        <div>
+          <p class="eyebrow">ภาพรวมธุรกิจ</p>
+          <h1>สวัสดี, ณัฐวุฒิ</h1>
+          <p>ข้อมูล ณ {{ refreshedAt() | date:'d MMM y, HH:mm':'Asia/Bangkok':'th-TH' }} น.</p>
+        </div>
+        <div class="heading-actions">
+          <button pButton outlined icon="pi pi-calendar" label="เดือนนี้"></button>
+          <button pButton icon="pi pi-plus" label="สร้างรายการ"></button>
+        </div>
+      </div>
+
+      <section class="metric-grid" aria-label="ตัวชี้วัดสำคัญ">
+        @for (metric of metrics(); track metric.label) {
+          <article class="metric-card">
+            <div class="metric-icon" [ngClass]="metric.tone"><i class="pi {{ metric.icon }}"></i></div>
+            <p>{{ metric.label }}</p>
+            <h2>{{ metric.value | currency:'THB':'symbol-narrow':'1.0-0' }}</h2>
+            <small [class.negative]="metric.delta < 0">
+              <i class="pi" [ngClass]="metric.delta < 0 ? 'pi-arrow-down' : 'pi-arrow-up'"></i>
+              {{ metric.delta < 0 ? -metric.delta : metric.delta }}%
+              <span>จากช่วงก่อน</span>
+            </small>
+          </article>
+        }
+      </section>
+
+      <section class="dashboard-grid">
+        <article class="panel trend-panel">
+          <div class="panel-heading">
+            <div><h2>แนวโน้มยอดขายและงานซื้อ</h2><p>12 เดือนล่าสุด · บาท</p></div>
+            <button pButton text icon="pi pi-ellipsis-h" aria-label="ตัวเลือก"></button>
+          </div>
+          <div class="legend"><span><i class="sales-dot"></i>ยอดขาย</span><span><i class="purchase-dot"></i>งานซื้อ</span></div>
+          <div class="trend-bars" role="img" aria-label="กราฟแนวโน้มยอดขายและงานซื้อจากข้อมูลจริง">
+            @for (point of dashboard()?.salesTrend ?? []; track point.period) {
+              <div class="trend-month">
+                <div class="trend-columns">
+                  <i class="sales-bar" [style.height.%]="trendHeight(point.sales)"></i>
+                  <i class="purchase-bar" [style.height.%]="trendHeight(point.purchases)"></i>
+                </div>
+                <small>{{ point.period }}</small>
+              </div>
+            } @empty {
+              <div class="empty-state"><i class="pi pi-chart-line"></i><p>ยังไม่มี trend data</p></div>
+            }
+          </div>
+        </article>
+
+        @if (dashboard(); as dash) {
+        <article class="panel health-panel">
+          <div class="panel-heading"><div><h2>สุขภาพธุรกิจ</h2><p>อัปเดตจากข้อมูลจริง</p></div><p-tag [value]="dash.businessHealth.band" [severity]="healthSeverity(dash.businessHealth.band)"></p-tag></div>
+          <div class="health-score"><div class="score-ring"><strong>{{ dash.businessHealth.score | number:'1.0-0' }}</strong><span>/ 100</span></div></div>
+          @for (pillar of dash.businessHealth.pillars; track pillar.label) {
+            <div class="health-row" [class.warning]="pillar.score < 70">
+              <span>{{ pillar.label }}</span><strong>{{ pillar.score | number:'1.0-0' }}</strong>
+            </div>
+          }
+          <button pButton text label="ถาม AI วิเคราะห์" icon="pi pi-arrow-right" iconPos="right"
+                  (click)="selectModule('assistant')"></button>
+        </article>
+
+        <article class="panel action-panel">
+          <div class="panel-heading"><div><h2>รายการที่ต้องดำเนินการ</h2><p>เรียงตามข้อมูลล่าสุด</p></div><span class="count">{{ dash.actionItems.length }}</span></div>
+          @for (item of dash.actionItems; track item.type + item.title) {
+            <button class="action-row action-button" type="button" (click)="selectModule(item.targetModule)">
+              <span class="action-icon tax"><i class="pi {{ actionIcon(item.type) }}"></i></span>
+              <div><strong>{{ item.title }}</strong><p>{{ item.description }}</p></div>
+              <i class="pi pi-chevron-right"></i>
+            </button>
+          }
+        </article>
+
+        <article class="panel cash-panel">
+          <div class="panel-heading"><div><h2>กระแสเงินสด 30 วัน</h2><p>ประมาณการจากรายการเปิด</p></div><i class="pi pi-wallet"></i></div>
+          <div class="cash-value"><span>เงินสดสุทธิ</span><strong>{{ dash.cashFlow.net | currency:'THB':'symbol-narrow':'1.0-0' }}</strong></div>
+          <div class="cash-bar"><i [style.width.%]="dash.cashFlow.inflow + dash.cashFlow.outflow === 0 ? 0 : (dash.cashFlow.inflow / (dash.cashFlow.inflow + dash.cashFlow.outflow)) * 100"></i></div>
+          <div class="cash-split"><span><small>รับเข้า</small><strong>{{ dash.cashFlow.inflow | currency:'THB':'symbol-narrow':'1.0-0' }}</strong></span><span><small>จ่ายออก</small><strong>{{ dash.cashFlow.outflow | currency:'THB':'symbol-narrow':'1.0-0' }}</strong></span></div>
+        </article>
+
+        <article class="panel top-panel">
+          <div class="panel-heading"><div><h2>สินค้าขายดี</h2><p>เดือนนี้</p></div><i class="pi pi-star"></i></div>
+          <div class="top-list">
+            @for (product of dash.topProducts; track product.name) {
+              <div class="top-row"><span>{{ product.name }}</span><strong>{{ product.value | currency:'THB':'symbol-narrow':'1.0-0' }}</strong></div>
+            } @empty {
+              <div class="empty-state"><i class="pi pi-box"></i><p>ยังไม่มีข้อมูลสินค้าเดือนนี้</p></div>
+            }
+          </div>
+        </article>
+
+        <article class="panel top-panel">
+          <div class="panel-heading"><div><h2>ลูกค้าหลัก</h2><p>เดือนนี้</p></div><i class="pi pi-users"></i></div>
+          <div class="top-list">
+            @for (customer of dash.topCustomers; track customer.name) {
+              <div class="top-row"><span>{{ customer.name }}</span><strong>{{ customer.value | currency:'THB':'symbol-narrow':'1.0-0' }}</strong></div>
+            } @empty {
+              <div class="empty-state"><i class="pi pi-users"></i><p>ยังไม่มีข้อมูลลูกค้าเดือนนี้</p></div>
+            }
+          </div>
+        </article>
+        }
+      </section>
+      } @else {
+        <section class="module-page">
+          <div class="page-heading">
+            <div><p class="eyebrow">BusinessFlow</p><h1>{{ moduleOverview()?.title ?? 'กำลังโหลด...' }}</h1>
+              <p>ข้อมูลจากฐานข้อมูลของ {{ auth.companyName() }}</p></div>
+            @if (supportsOrderEntry()) {
+              <div class="heading-actions">
+                <button pButton icon="pi pi-plus" [label]="activeModule() === 'sales' ? 'สร้างคำสั่งขาย' : 'สร้างใบสั่งซื้อ'"
+                        (click)="openOrderEditor()"></button>
+              </div>
+            }
+          </div>
+          <div class="metric-grid">
+            @for (stat of moduleOverview()?.stats ?? []; track stat.label) {
+              <article class="metric-card">
+                <p>{{ stat.label }}</p>
+                <h2>
+                  @if (stat.unit === 'MONEY') { {{ stat.value | currency:'THB':'symbol-narrow':'1.0-2' }} }
+                  @else { {{ stat.value }} }
+                </h2>
+              </article>
+            }
+          </div>
+          <article class="panel module-status">
+            <i class="pi pi-database"></i>
+            <div><h2>เชื่อมต่อข้อมูลจริงแล้ว</h2><p>โมดูลนี้อ่านข้อมูลจาก PostgreSQL ผ่าน API ที่ตรวจสอบ JWT และสิทธิ์บริษัท</p></div>
+          </article>
+          @if (activeModule() === 'reports') {
+            <article class="panel reports-panel">
+              <div class="panel-heading">
+                <div><h2>Report Export Center</h2><p>ดาวน์โหลดรายงาน CSV จากข้อมูลจริงในระบบ พร้อม JWT และ company scope</p></div>
+                <div class="report-period">
+                  <label>จาก<input type="date" name="reportFrom" [ngModel]="reportFrom()" (ngModelChange)="reportFrom.set($event)"></label>
+                  <label>ถึง<input type="date" name="reportTo" [ngModel]="reportTo()" (ngModelChange)="reportTo.set($event)"></label>
+                </div>
+              </div>
+              @if (reportError()) { <p class="login-error">{{ reportError() }}</p> }
+              <div class="report-card-grid">
+                @for (report of reportCatalog(); track report.code) {
+                  <article class="report-card">
+                    <div>
+                      <h3>{{ report.name }}</h3>
+                      <p>{{ report.description }}</p>
+                      <small>{{ report.permission }}</small>
+                    </div>
+                    <div class="row-actions">
+                      <button pButton icon="pi pi-download" label="CSV"
+                              [loading]="downloadingReportCode() === report.code"
+                              (click)="downloadReport(report)"></button>
+                      <button pButton outlined icon="pi pi-file-pdf" label="PDF"
+                              [loading]="downloadingReportCode() === report.code + ':pdf'"
+                              (click)="downloadReportPdf(report)"></button>
+                    </div>
+                  </article>
+                } @empty {
+                  <div class="empty-state"><i class="pi pi-chart-bar"></i><p>ยังไม่มีรายการรายงาน</p></div>
+                }
+              </div>
+              <p class="report-note">หมายเหตุ: CSV ใช้ UTF-8 BOM เพื่อเปิดใน Excel ได้ง่ายขึ้น ส่วน PDF/Jasper จะต่อยอดจาก contract รายงานชุดนี้</p>
+            </article>
+          }
+          @if (activeModule() === 'assistant') {
+            <article class="panel assistant-panel">
+              <div class="panel-heading">
+                <div>
+                  <h2>AI Business Assistant</h2>
+                  <p>ตอบจากข้อมูลจริงใน PostgreSQL: บัญชี ภาษี เอกสาร สินค้า และยอดขาย ภายใต้สิทธิ์ JWT/company scope</p>
+                </div>
+                <p-tag value="Local SQL Engine" severity="info"></p-tag>
+              </div>
+              @if (assistantError()) { <p class="login-error">{{ assistantError() }}</p> }
+              <div class="assistant-suggestions">
+                @for (suggestion of assistantSuggestions(); track suggestion) {
+                  <button type="button" (click)="askAssistant(suggestion)">{{ suggestion }}</button>
+                }
+              </div>
+              <div class="assistant-chat" aria-live="polite">
+                @for (message of assistantMessages(); track message.createdAt + message.content) {
+                  <div class="assistant-message" [class.user]="message.role === 'USER'">
+                    <small>
+                      {{ message.role === 'USER' ? 'คุณ' : 'BusinessFlow AI' }}
+                      @if (message.intent) { · {{ message.intent }} }
+                    </small>
+                    <p>{{ message.content }}</p>
+                    @if (message.highlights?.length) {
+                      <div class="assistant-box">
+                        <strong>Highlights</strong>
+                        <ul>
+                          @for (item of message.highlights; track item) { <li>{{ item }}</li> }
+                        </ul>
+                      </div>
+                    }
+                    @if (message.recommendedActions?.length) {
+                      <div class="assistant-box actions">
+                        <strong>Recommended actions</strong>
+                        <ul>
+                          @for (item of message.recommendedActions; track item) { <li>{{ item }}</li> }
+                        </ul>
+                      </div>
+                    }
+                  </div>
+                } @empty {
+                  <div class="empty-state"><i class="pi pi-sparkles"></i><p>เลือกคำถามตัวอย่างหรือพิมพ์คำถามธุรกิจของคุณ</p></div>
+                }
+                @if (assistantLoading()) {
+                  <div class="assistant-message"><small>BusinessFlow AI</small><p>กำลังวิเคราะห์ข้อมูล...</p></div>
+                }
+              </div>
+              <form class="assistant-input" (ngSubmit)="askAssistant()">
+                <input name="assistantQuestion" [ngModel]="assistantQuestion()"
+                       (ngModelChange)="assistantQuestion.set($event)"
+                       placeholder="ถาม เช่น เดือนนี้กำไรลดเพราะอะไร, VAT ต้องจ่ายเท่าไร, เอกสารไหนยังไม่ครบ">
+                <button pButton type="submit" icon="pi pi-send" label="ถาม"
+                        [loading]="assistantLoading()"></button>
+              </form>
+            </article>
+
+            <section class="assistant-insight-grid">
+              <article class="panel risk-panel">
+                <div class="panel-heading">
+                  <div>
+                    <h2>AI Fraud / Risk Detection</h2>
+                    <p>ตรวจ VAT หาย, บิลซ้ำ, stock ต่ำ, OCR ค้าง และยอดซื้อผิดปกติจากข้อมูลจริง</p>
+                  </div>
+                  <button pButton icon="pi pi-shield" label="Scan now"
+                          [loading]="riskScanning()" (click)="scanRisks()"></button>
+                </div>
+                @if (riskError()) { <p class="login-error">{{ riskError() }}</p> }
+                <div class="risk-list">
+                  @for (risk of riskCases(); track risk.id) {
+                    <div class="risk-card">
+                      <div>
+                        <span class="risk-badge" [class.critical]="risk.severity === 'CRITICAL'"
+                              [class.high]="risk.severity === 'HIGH'">{{ risk.severity }}</span>
+                        <strong>{{ risk.caseNumber }} · {{ risk.category }}</strong>
+                        <p>{{ risk.explanation }}</p>
+                        <small>{{ risk.subjectType }} · score {{ risk.riskScore | number:'1.0-0' }} · {{ risk.createdAt | date:'d MMM HH:mm':'Asia/Bangkok':'th-TH' }}</small>
+                      </div>
+                      <button pButton text icon="pi pi-check" label="Resolve" (click)="resolveRisk(risk)"></button>
+                    </div>
+                  } @empty {
+                    <div class="empty-state"><i class="pi pi-shield"></i><p>ยังไม่มีเคสความเสี่ยงเปิดอยู่ กด Scan now เพื่อวิเคราะห์ข้อมูลล่าสุด</p></div>
+                  }
+                </div>
+              </article>
+
+              <article class="panel timeline-panel">
+                <div class="panel-heading">
+                  <div>
+                    <h2>Business Timeline</h2>
+                    <p>ประวัติธุรกิจแบบ Git History: ขาย ซื้อ เงินเข้าออก เอกสาร ภาษี stock และ audit</p>
+                  </div>
+                  <button pButton text icon="pi pi-refresh" label="Refresh" (click)="loadTimeline()"></button>
+                </div>
+                @if (timelineError()) { <p class="login-error">{{ timelineError() }}</p> }
+                <div class="timeline-list">
+                  @for (event of timelineEvents(); track event.occurredAt + event.resourceId) {
+                    <div class="timeline-item">
+                      <span class="timeline-dot" [class.sale]="event.type === 'SALE'" [class.purchase]="event.type === 'PURCHASE'"
+                            [class.tax]="event.type === 'TAX'" [class.inventory]="event.type === 'INVENTORY'"></span>
+                      <div>
+                        <strong>{{ event.title }}</strong>
+                        <p>{{ event.description }} · {{ event.actorOrParty || event.resourceType }}</p>
+                        <small>{{ event.type }} · {{ event.status }} · {{ event.occurredAt | date:'d MMM y HH:mm':'Asia/Bangkok':'th-TH' }}</small>
+                      </div>
+                      @if (event.amount) {
+                        <b>{{ event.amount | currency:'THB':'symbol-narrow':'1.0-0' }}</b>
+                      }
+                    </div>
+                  } @empty {
+                    <div class="empty-state"><i class="pi pi-history"></i><p>ยังไม่มี timeline event</p></div>
+                  }
+                </div>
+              </article>
+            </section>
+          }
+          @if (activeModule() === 'accounting') {
+            <article class="panel accounting-panel">
+              <div class="panel-heading">
+                <div><h2>Accounting Ledger</h2><p>สมุดรายวันและบัญชีแยกประเภทจากเอกสารขาย/รับชำระที่ post แล้ว</p></div>
+              </div>
+              @if (accountingError()) { <p class="login-error">{{ accountingError() }}</p> }
+              <div class="metric-grid compact-grid">
+                <article class="metric-card"><p>ผังบัญชี</p><h2>{{ accounts().length }}</h2></article>
+                <article class="metric-card"><p>Journal Entries</p><h2>{{ journals().length }}</h2></article>
+                <article class="metric-card"><p>Ledger Lines</p><h2>{{ ledgerLines().length }}</h2></article>
+                <article class="metric-card"><p>Posted</p><h2>{{ journals().length }}</h2></article>
+              </div>
+              <div class="panel-heading subheading">
+                <div><h2>Journal Entries</h2><p>รายการลงบัญชีล่าสุด</p></div>
+              </div>
+              <div class="data-table-wrap">
+                <table>
+                  <thead><tr><th>เลขที่</th><th>วันที่</th><th>คำอธิบาย</th><th>Source</th><th>Debit</th><th>Credit</th><th>สถานะ</th></tr></thead>
+                  <tbody>
+                    @for (journal of journals(); track journal.id) {
+                      <tr>
+                        <td>{{ journal.number }}</td>
+                        <td>{{ journal.postingDate }}</td>
+                        <td>{{ journal.description }}</td>
+                        <td>{{ journal.sourceType || '-' }}</td>
+                        <td>{{ journal.debit | currency:'THB':'symbol-narrow':'1.2-2' }}</td>
+                        <td>{{ journal.credit | currency:'THB':'symbol-narrow':'1.2-2' }}</td>
+                        <td>{{ journal.status }}</td>
+                      </tr>
+                    } @empty {
+                      <tr><td colspan="7">ยังไม่มี journal</td></tr>
+                    }
+                  </tbody>
+                </table>
+              </div>
+              <div class="panel-heading subheading">
+                <div><h2>Ledger</h2><p>บัญชีแยกประเภทจาก journal ที่ POSTED</p></div>
+              </div>
+              <div class="data-table-wrap">
+                <table>
+                  <thead><tr><th>วันที่</th><th>Journal</th><th>บัญชี</th><th>คำอธิบาย</th><th>Debit</th><th>Credit</th></tr></thead>
+                  <tbody>
+                    @for (line of ledgerLines(); track line.journalNumber + '-' + line.lineNumber) {
+                      <tr>
+                        <td>{{ line.postingDate }}</td>
+                        <td>{{ line.journalNumber }}</td>
+                        <td>{{ line.accountCode }} · {{ line.accountName }}</td>
+                        <td>{{ line.description }}</td>
+                        <td>{{ line.debit | currency:'THB':'symbol-narrow':'1.2-2' }}</td>
+                        <td>{{ line.credit | currency:'THB':'symbol-narrow':'1.2-2' }}</td>
+                      </tr>
+                    } @empty {
+                      <tr><td colspan="6">ยังไม่มี ledger line</td></tr>
+                    }
+                  </tbody>
+                </table>
+              </div>
+              <div class="panel-heading subheading">
+                <div><h2>Chart of Accounts</h2><p>ผังบัญชีพื้นฐานสำหรับ local demo</p></div>
+              </div>
+              <div class="data-table-wrap">
+                <table>
+                  <thead><tr><th>รหัส</th><th>ชื่อบัญชี</th><th>ประเภท</th><th>Normal</th><th>ใช้งาน</th></tr></thead>
+                  <tbody>
+                    @for (account of accounts(); track account.id) {
+                      <tr>
+                        <td>{{ account.code }}</td>
+                        <td>{{ account.nameTh }}</td>
+                        <td>{{ account.accountType }}</td>
+                        <td>{{ account.normalBalance }}</td>
+                        <td>{{ account.active ? 'Yes' : 'No' }}</td>
+                      </tr>
+                    } @empty {
+                      <tr><td colspan="5">ยังไม่มีผังบัญชี</td></tr>
+                    }
+                  </tbody>
+                </table>
+              </div>
+            </article>
+          }
+          @if (activeModule() === 'sales') {
+            <article class="panel billing-panel">
+              <div class="panel-heading">
+                <div><h2>Sales Billing</h2><p>Invoice, Tax Invoice และ Receipt จาก workflow งานขาย</p></div>
+              </div>
+              @if (billingError()) { <p class="login-error">{{ billingError() }}</p> }
+              <div class="data-table-wrap">
+                <table>
+                  <thead><tr><th>Invoice</th><th>ลูกค้า</th><th>วันที่</th><th>สถานะ</th><th>ยอดรวม</th><th>รับแล้ว</th><th>คงค้าง</th><th>Tax Invoice</th><th>จัดการ</th></tr></thead>
+                  <tbody>
+                    @for (invoice of salesInvoices(); track invoice.id) {
+                      <tr>
+                        <td>{{ invoice.number }}</td>
+                        <td>{{ invoice.customer }}</td>
+                        <td>{{ invoice.invoiceDate }}</td>
+                        <td>{{ invoice.status }}</td>
+                        <td>{{ invoice.total | currency:'THB':'symbol-narrow':'1.2-2' }}</td>
+                        <td>{{ invoice.paidAmount | currency:'THB':'symbol-narrow':'1.2-2' }}</td>
+                        <td>{{ outstanding(invoice) | currency:'THB':'symbol-narrow':'1.2-2' }}</td>
+                        <td>
+                          @if (invoice.taxInvoiceId) {
+                            <p-tag value="Issued" severity="success"></p-tag>
+                          } @else {
+                            <p-tag value="Pending" severity="warn"></p-tag>
+                          }
+                        </td>
+                        <td class="row-actions">
+                          <button pButton text size="small" icon="pi pi-file-pdf" label="Invoice PDF"
+                                  (click)="downloadSalesInvoicePdf(invoice)"></button>
+                          @if (!invoice.taxInvoiceId) {
+                            <button pButton text size="small" icon="pi pi-percentage" label="ออกใบกำกับ"
+                                    [loading]="billingSavingId() === invoice.id"
+                                    (click)="issueTaxInvoice(invoice)"></button>
+                          } @else {
+                            <button pButton text size="small" icon="pi pi-file-pdf" label="Tax PDF"
+                                    (click)="downloadTaxInvoicePdf(invoice.taxInvoiceId)"></button>
+                          }
+                          @if (outstanding(invoice) > 0) {
+                            <button pButton text size="small" icon="pi pi-wallet" label="รับชำระ"
+                                    (click)="openPaymentDialog(invoice)"></button>
+                          }
+                        </td>
+                      </tr>
+                    } @empty {
+                      <tr><td colspan="9">ยังไม่มี invoice</td></tr>
+                    }
+                  </tbody>
+                </table>
+              </div>
+            </article>
+          }
+          @if (activeModule() === 'purchases') {
+            <article class="panel billing-panel">
+              <div class="panel-heading">
+                <div><h2>Purchase Billing</h2><p>Purchase Invoice, VAT ซื้อ และจ่ายเงินผู้จำหน่าย</p></div>
+              </div>
+              @if (purchaseBillingError()) { <p class="login-error">{{ purchaseBillingError() }}</p> }
+              <div class="data-table-wrap">
+                <table>
+                  <thead><tr><th>Invoice</th><th>ผู้จำหน่าย</th><th>วันที่</th><th>สถานะ</th><th>ยอดรวม</th><th>จ่ายแล้ว</th><th>คงค้าง</th><th>Tax Invoice</th><th>จัดการ</th></tr></thead>
+                  <tbody>
+                    @for (invoice of purchaseInvoices(); track invoice.id) {
+                      <tr>
+                        <td>{{ invoice.number }}</td>
+                        <td>{{ invoice.supplier }}</td>
+                        <td>{{ invoice.invoiceDate }}</td>
+                        <td>{{ invoice.status }}</td>
+                        <td>{{ invoice.total | currency:'THB':'symbol-narrow':'1.2-2' }}</td>
+                        <td>{{ invoice.paidAmount | currency:'THB':'symbol-narrow':'1.2-2' }}</td>
+                        <td>{{ purchaseOutstanding(invoice) | currency:'THB':'symbol-narrow':'1.2-2' }}</td>
+                        <td>
+                          @if (invoice.taxInvoiceId) {
+                            <p-tag value="Recorded" severity="success"></p-tag>
+                          } @else {
+                            <p-tag value="Pending" severity="warn"></p-tag>
+                          }
+                        </td>
+                        <td class="row-actions">
+                          @if (!invoice.taxInvoiceId) {
+                            <button pButton text size="small" icon="pi pi-percentage" label="บันทึก VAT ซื้อ"
+                                    [loading]="purchaseBillingSavingId() === invoice.id"
+                                    (click)="recordPurchaseTaxInvoice(invoice)"></button>
+                          }
+                          @if (purchaseOutstanding(invoice) > 0) {
+                            <button pButton text size="small" icon="pi pi-wallet" label="จ่ายเงิน"
+                                    (click)="openSupplierPaymentDialog(invoice)"></button>
+                          }
+                        </td>
+                      </tr>
+                    } @empty {
+                      <tr><td colspan="9">ยังไม่มี purchase invoice</td></tr>
+                    }
+                  </tbody>
+                </table>
+              </div>
+            </article>
+          }
+          @if (activeModule() === 'inventory') {
+            <article class="panel inventory-panel">
+              <div class="panel-heading">
+                <div><h2>Stock Movement</h2><p>บันทึก Stock In, Stock Out และ Inventory Adjustment</p></div>
+              </div>
+              <form class="inventory-movement" (ngSubmit)="saveInventoryMovement()">
+                <label>คลัง
+                  <select name="movementWarehouse" [(ngModel)]="inventoryForm.warehouseId" required>
+                    @for (warehouse of warehouses(); track warehouse.id) {
+                      <option [value]="warehouse.id">{{ warehouse.code }} · {{ warehouse.name }}</option>
+                    }
+                  </select>
+                </label>
+                <label>สินค้า
+                  <select name="movementProduct" [(ngModel)]="inventoryForm.productId"
+                          (ngModelChange)="onInventoryProductChanged()" required>
+                    <option value="">เลือกสินค้า</option>
+                    @for (product of products(); track product.id) {
+                      <option [value]="product.id">{{ product.sku }} · {{ product.name }}</option>
+                    }
+                  </select>
+                </label>
+                <label>ประเภท
+                  <select name="movementType" [(ngModel)]="inventoryForm.movementType">
+                    <option value="STOCK_IN">Stock In</option>
+                    <option value="STOCK_OUT">Stock Out</option>
+                    <option value="ADJUSTMENT">Adjustment เป็นยอดนับจริง</option>
+                  </select>
+                </label>
+                <label>{{ inventoryForm.movementType === 'ADJUSTMENT' ? 'ยอดนับจริง' : 'จำนวน' }}
+                  <input type="number" name="movementQuantity" [(ngModel)]="inventoryForm.quantity" min="0" step="0.0001" required>
+                </label>
+                <label>ต้นทุน/หน่วย
+                  <input type="number" name="movementUnitCost" [(ngModel)]="inventoryForm.unitCost" min="0" step="0.01">
+                </label>
+                <label>Lot
+                  <input name="movementLot" [(ngModel)]="inventoryForm.lotNumber" maxlength="100">
+                </label>
+                <label>วันหมดอายุ
+                  <input type="date" name="movementExpiry" [(ngModel)]="inventoryForm.expirationDate">
+                </label>
+                <button pButton type="submit" icon="pi pi-save" label="บันทึก"
+                        [loading]="inventorySaving()"></button>
+              </form>
+              @if (inventoryError()) { <p class="login-error">{{ inventoryError() }}</p> }
+
+              <div class="panel-heading subheading">
+                <div><h2>Stock Balance</h2><p>ยอดคงเหลือจาก inventory_transactions</p></div>
+              </div>
+              <div class="data-table-wrap">
+                <table>
+                  <thead><tr><th>SKU</th><th>สินค้า</th><th>คลัง</th><th>คงเหลือ</th><th>ขั้นต่ำ</th><th>สถานะ</th></tr></thead>
+                  <tbody>
+                    @for (balance of inventoryBalances(); track balance.productId + balance.warehouseCode) {
+                      <tr>
+                        <td>{{ balance.sku }}</td>
+                        <td>{{ balance.productName }}</td>
+                        <td>{{ balance.warehouseCode }} · {{ balance.warehouseName }}</td>
+                        <td>{{ balance.quantityOnHand | number:'1.0-4' }} {{ balance.unitCode }}</td>
+                        <td>{{ balance.minimumStock | number:'1.0-4' }}</td>
+                        <td>
+                          @if (balance.lowStock) {
+                            <p-tag value="Low Stock" severity="warn"></p-tag>
+                          } @else {
+                            <p-tag value="OK" severity="success"></p-tag>
+                          }
+                        </td>
+                      </tr>
+                    } @empty {
+                      <tr><td colspan="6">ยังไม่มี stock balance</td></tr>
+                    }
+                  </tbody>
+                </table>
+              </div>
+
+              <div class="panel-heading subheading">
+                <div><h2>Movement ล่าสุด</h2><p>รายการเคลื่อนไหว 20 รายการล่าสุด</p></div>
+              </div>
+              <div class="data-table-wrap">
+                <table>
+                  <thead><tr><th>วันที่</th><th>ประเภท</th><th>SKU</th><th>สินค้า</th><th>คลัง</th><th>จำนวน</th><th>ต้นทุน</th></tr></thead>
+                  <tbody>
+                    @for (tx of inventoryTransactions(); track tx.id) {
+                      <tr>
+                        <td>{{ tx.occurredAt | date:'d MMM y, HH:mm':'Asia/Bangkok':'th-TH' }}</td>
+                        <td>{{ tx.transactionType }}</td>
+                        <td>{{ tx.sku }}</td>
+                        <td>{{ tx.productName }}</td>
+                        <td>{{ tx.warehouseCode }}</td>
+                        <td>{{ tx.quantity | number:'1.0-4' }}</td>
+                        <td>{{ tx.unitCost ?? 0 | currency:'THB':'symbol-narrow':'1.2-2' }}</td>
+                      </tr>
+                    } @empty {
+                      <tr><td colspan="7">ยังไม่มี movement</td></tr>
+                    }
+                  </tbody>
+                </table>
+              </div>
+            </article>
+          }
+          @if (activeModule() === 'tax') {
+            <article class="panel tax-readiness-panel">
+              <div class="panel-heading">
+                <div><h2>Tax Readiness</h2><p>ตัวช่วยเตรียมข้อมูลภาษีจากใบกำกับภาษีและเอกสารประกอบ</p></div>
+                <div class="period-control">
+                  <input type="month" name="taxPeriod" [ngModel]="taxPeriod()"
+                         (ngModelChange)="taxPeriod.set($event); reloadTaxCenter()">
+                </div>
+              </div>
+              @if (taxReadiness(); as tax) {
+                <div class="tax-score-row">
+                  <div class="score-ring small"><strong>{{ tax.readinessScore | number:'1.0-0' }}</strong><span>/ 100</span></div>
+                  <div>
+                    <p class="eyebrow">{{ tax.readinessBand }}</p>
+                    <h2>รอบ {{ tax.period }}</h2>
+                    <p>{{ tax.disclaimer }}</p>
+                  </div>
+                </div>
+                <div class="metric-grid compact-grid">
+                  <article class="metric-card"><p>VAT ขาย</p><h2>{{ tax.outputTax | currency:'THB':'symbol-narrow':'1.2-2' }}</h2></article>
+                  <article class="metric-card"><p>VAT ซื้อ</p><h2>{{ tax.inputTax | currency:'THB':'symbol-narrow':'1.2-2' }}</h2></article>
+                  <article class="metric-card"><p>VAT ต้องชำระ</p><h2>{{ tax.vatPayable | currency:'THB':'symbol-narrow':'1.2-2' }}</h2></article>
+                  <article class="metric-card"><p>เอกสารรอตรวจ OCR</p><h2>{{ tax.pendingOcrDocuments }}</h2></article>
+                </div>
+                <div class="data-table-wrap">
+                  <table>
+                    <thead><tr><th>แบบ</th><th>กำหนดโดยประมาณ</th><th>ยอดประมาณการ</th><th>Rule source</th></tr></thead>
+                    <tbody>
+                      @for (item of tax.obligations; track item.formType) {
+                        <tr>
+                          <td>{{ item.formName }}</td>
+                          <td>{{ item.estimatedDueDate }}</td>
+                          <td>{{ item.estimatedAmount | currency:'THB':'symbol-narrow':'1.2-2' }}</td>
+                          <td>
+                            {{ item.ruleSource }}
+                            @if (item.legalReferenceUrl) {
+                              · <a [href]="item.legalReferenceUrl" target="_blank" rel="noreferrer">reference</a>
+                            }
+                          </td>
+                        </tr>
+                      }
+                    </tbody>
+                  </table>
+                </div>
+              }
+            </article>
+            @if (taxFiling(); as filing) {
+              <article class="panel tax-filing-panel">
+                <div class="panel-heading">
+                  <div><h2>Tax Filing Workspace</h2><p>เตรียมข้อมูลแบบ ภ.พ.30 / ภ.ง.ด.3 / ภ.ง.ด.53 สำหรับรอบ {{ filing.period }}</p></div>
+                  <p-tag value="Review required" severity="warn"></p-tag>
+                </div>
+                <div class="report-card-grid">
+                  @for (form of [filing.pp30, filing.pnd3, filing.pnd53]; track form.formType) {
+                    <article class="report-card">
+                      <div>
+                        <h3>{{ form.formName }} · {{ form.formType }}</h3>
+                        <p>Due {{ form.dueDate }} · {{ form.status }} · {{ form.lineCount }} lines</p>
+                        <small>Payable {{ form.payableAmount | currency:'THB':'symbol-narrow':'1.2-2' }} · Credit {{ form.creditAmount | currency:'THB':'symbol-narrow':'1.2-2' }}</small>
+                      </div>
+                      <div class="row-actions">
+                        <button pButton icon="pi pi-download" label="CSV"
+                                [loading]="taxExporting() === form.formType + ':csv'"
+                                (click)="downloadTaxFiling(form.formType, 'csv')"></button>
+                        <button pButton outlined icon="pi pi-file-pdf" label="PDF"
+                                [loading]="taxExporting() === form.formType + ':pdf'"
+                                (click)="downloadTaxFiling(form.formType, 'pdf')"></button>
+                      </div>
+                    </article>
+                  }
+                </div>
+                <div class="data-table-wrap">
+                  <table>
+                    <thead><tr><th>เลขที่</th><th>วันที่</th><th>ประเภท</th><th>คู่ค้า</th><th>ฐานภาษี</th><th>VAT</th><th>รวม</th></tr></thead>
+                    <tbody>
+                      @for (line of filing.saleVatLines; track line.id) {
+                        <tr><td>{{ line.number }}</td><td>{{ line.taxInvoiceDate }}</td><td>ขาย</td><td>{{ line.partyName }}</td><td>{{ line.subtotal | currency:'THB':'symbol-narrow':'1.2-2' }}</td><td>{{ line.vatAmount | currency:'THB':'symbol-narrow':'1.2-2' }}</td><td>{{ line.total | currency:'THB':'symbol-narrow':'1.2-2' }}</td></tr>
+                      }
+                      @for (line of filing.purchaseVatLines; track line.id) {
+                        <tr><td>{{ line.number }}</td><td>{{ line.taxInvoiceDate }}</td><td>ซื้อ</td><td>{{ line.partyName }}</td><td>{{ line.subtotal | currency:'THB':'symbol-narrow':'1.2-2' }}</td><td>{{ line.vatAmount | currency:'THB':'symbol-narrow':'1.2-2' }}</td><td>{{ line.total | currency:'THB':'symbol-narrow':'1.2-2' }}</td></tr>
+                      }
+                      @if (filing.saleVatLines.length + filing.purchaseVatLines.length === 0) {
+                        <tr><td colspan="7">ยังไม่มีรายการ VAT ในรอบนี้</td></tr>
+                      }
+                    </tbody>
+                  </table>
+                </div>
+                <p class="report-note">{{ filing.disclaimer }}</p>
+              </article>
+            }
+          }
+          @if (activeModule() === 'documents') {
+            <article class="panel document-panel">
+              <div class="panel-heading">
+                <div><h2>Document Center</h2><p>อัปโหลดเอกสาร เก็บไฟล์ ตรวจไฟล์ซ้ำ และสร้าง OCR queue อัตโนมัติ</p></div>
+              </div>
+              <form class="document-upload" (ngSubmit)="uploadDocument()">
+                <label>ประเภทเอกสาร
+                  <select name="documentType" [(ngModel)]="documentForm.documentType">
+                    <option value="RECEIPT">ใบเสร็จ</option>
+                    <option value="TAX_INVOICE">ใบกำกับภาษี</option>
+                    <option value="BILL">บิล</option>
+                    <option value="SLIP">สลิป</option>
+                    <option value="CONTRACT">สัญญา</option>
+                    <option value="QUOTATION">ใบเสนอราคา</option>
+                  </select>
+                </label>
+                <label>ชื่อเอกสาร<input name="documentTitle" [(ngModel)]="documentForm.title" maxlength="500"></label>
+                <label>Tags<input name="documentTags" [(ngModel)]="documentForm.tags" placeholder="vat, supplier, urgent"></label>
+                <label>ไฟล์<input type="file" name="documentFile" accept=".pdf,image/*" (change)="onDocumentFileSelected($event)"></label>
+                <button pButton type="submit" icon="pi pi-upload" label="อัปโหลด"
+                        [loading]="documentUploading()"></button>
+              </form>
+              @if (documentError()) { <p class="login-error">{{ documentError() }}</p> }
+              <div class="data-table-wrap">
+                <table>
+                  <thead><tr><th>ชื่อ</th><th>ประเภท</th><th>OCR</th><th>Review</th><th>ขนาด</th><th>Tags</th><th>จัดการ</th></tr></thead>
+                  <tbody>
+                    @for (document of documents(); track document.id) {
+                      <tr>
+                        <td>{{ document.title }}</td>
+                        <td>{{ document.documentType }}</td>
+                        <td>{{ document.ocrJobStatus }}</td>
+                        <td>{{ document.reviewStatus }}</td>
+                        <td>{{ document.sizeBytes / 1024 | number:'1.0-1' }} KB</td>
+                        <td>{{ document.tags.join(', ') || '-' }}</td>
+                        <td><button pButton text icon="pi pi-download" label="ดาวน์โหลด"
+                                    (click)="downloadDocument(document)"></button></td>
+                      </tr>
+                    } @empty {
+                      <tr><td colspan="7">ยังไม่มีเอกสาร</td></tr>
+                    }
+                  </tbody>
+                </table>
+              </div>
+            </article>
+            <article class="panel ocr-panel">
+              <div class="panel-heading">
+                <div><h2>AI OCR Review Queue</h2><p>อ่านข้อมูล แยกหมวด คำนวณ VAT และสร้าง expense draft จากเอกสาร</p></div>
+                <button pButton text icon="pi pi-refresh" label="Refresh" (click)="loadOcrJobs()"></button>
+              </div>
+              @if (ocrError()) { <p class="login-error">{{ ocrError() }}</p> }
+              <div class="ocr-job-grid">
+                @for (job of ocrJobs(); track job.id) {
+                  <article class="ocr-card">
+                    <div class="panel-heading compact">
+                      <div>
+                        <h2>{{ job.title }}</h2>
+                        <p>{{ job.documentType }} · {{ job.status }} · {{ job.reviewStatus }}</p>
+                      </div>
+                      <p-tag [value]="job.classification || 'UNCLASSIFIED'" severity="info"></p-tag>
+                    </div>
+                    <div class="ocr-fields">
+                      @for (field of job.fields; track field.id) {
+                        <div><span>{{ field.fieldCode }}</span><strong>{{ field.normalizedValue || field.rawValue || '-' }}</strong><small>{{ field.confidence | number:'1.0-2' }}</small></div>
+                      } @empty {
+                        <div class="empty-state"><i class="pi pi-file-search"></i><p>ยังไม่ได้ extract fields</p></div>
+                      }
+                    </div>
+                    <div class="dialog-actions">
+                      <button pButton type="button" outlined icon="pi pi-sparkles" label="Run OCR"
+                              [loading]="ocrProcessingId() === job.id"
+                              (click)="runOcr(job)"></button>
+                      <button pButton type="button" icon="pi pi-check" label="Approve as Expense"
+                              [disabled]="job.fields.length === 0 || job.reviewStatus === 'REVIEWED'"
+                              [loading]="ocrProcessingId() === job.id"
+                              (click)="approveOcrExpense(job)"></button>
+                    </div>
+                  </article>
+                } @empty {
+                  <div class="empty-state"><i class="pi pi-file-search"></i><p>ยังไม่มี OCR queue</p></div>
+                }
+              </div>
+            </article>
+          }
+          @if (activeModule() === 'notifications') {
+            <article class="panel notification-panel">
+              <div class="panel-heading">
+                <div>
+                  <h2>Notification Center</h2>
+                  <p>แจ้งเตือนจาก risk cases, stock ต่ำ และ tax due จากข้อมูลจริงในบริษัท</p>
+                </div>
+                <button pButton icon="pi pi-bell" label="Generate"
+                        [loading]="notificationGenerating()" (click)="generateNotifications()"></button>
+              </div>
+              @if (notificationError()) { <p class="login-error">{{ notificationError() }}</p> }
+              <div class="notification-list">
+                @for (item of notifications(); track item.id) {
+                  <div class="notification-card" [class.read]="item.status === 'READ'">
+                    <div>
+                      <span class="risk-badge">{{ item.templateCode }}</span>
+                      <strong>{{ notificationPayload(item, 'title') }}</strong>
+                      <p>{{ notificationPayload(item, 'message') }}</p>
+                      <small>{{ item.channel }} · {{ item.status }} · {{ item.createdAt | date:'d MMM y HH:mm':'Asia/Bangkok':'th-TH' }}</small>
+                    </div>
+                    @if (item.status !== 'READ') {
+                      <button pButton text icon="pi pi-check" label="Mark read"
+                              (click)="markNotificationRead(item)"></button>
+                    }
+                  </div>
+                } @empty {
+                  <div class="empty-state"><i class="pi pi-bell"></i><p>ยังไม่มีแจ้งเตือน กด Generate เพื่อสร้างจากข้อมูลล่าสุด</p></div>
+                }
+              </div>
+            </article>
+          }
+          @if (activeModule() === 'settings') {
+            <article class="panel settings-panel">
+              <div class="panel-heading">
+                <div>
+                  <h2>Settings Workspace</h2>
+                  <p>ข้อมูลบริษัท สาขา ผู้ใช้ สิทธิ์ ค่าเริ่มต้น และ audit trail จากฐานข้อมูลจริง</p>
+                </div>
+                <button pButton text icon="pi pi-refresh" label="Refresh" (click)="loadSettingsWorkspace()"></button>
+              </div>
+              @if (settingsError()) { <p class="login-error">{{ settingsError() }}</p> }
+              @if (settingsWorkspace(); as workspace) {
+                <section class="settings-grid">
+                  <form class="settings-card" (ngSubmit)="saveCompanySettings()">
+                    <div class="panel-heading compact"><div><h2>ข้อมูลบริษัท</h2><p>{{ workspace.company.status }} · {{ workspace.company.baseCurrency }}</p></div></div>
+                    <label>ชื่อจดทะเบียน<input name="legalName" [(ngModel)]="companySettingsForm.legalName" required maxlength="255"></label>
+                    <label>ชื่อที่แสดง<input name="displayName" [(ngModel)]="companySettingsForm.displayName" required maxlength="255"></label>
+                    <div class="form-grid">
+                      <label>Tax ID<input name="companyTaxId" [(ngModel)]="companySettingsForm.taxId" maxlength="20"></label>
+                      <label>ประเภท
+                        <select name="registrationType" [(ngModel)]="companySettingsForm.registrationType">
+                          <option value="JURISTIC">นิติบุคคล</option>
+                          <option value="PERSONAL">บุคคลธรรมดา</option>
+                        </select>
+                      </label>
+                      <label>Timezone<input name="timezone" [(ngModel)]="companySettingsForm.timezone" required></label>
+                      <label>Locale<input name="locale" [(ngModel)]="companySettingsForm.locale" required></label>
+                    </div>
+                    <button pButton type="submit" icon="pi pi-save" label="บันทึกบริษัท" [loading]="settingsSaving()"></button>
+                  </form>
+                  <form class="settings-card" (ngSubmit)="saveDefaultSettings()">
+                    <div class="panel-heading compact"><div><h2>ค่าเริ่มต้นธุรกิจ</h2><p>ใช้กับเอกสารใหม่และ notification policy</p></div></div>
+                    <div class="form-grid">
+                      <label>VAT rate<input type="number" name="vatRate" [(ngModel)]="defaultSettingsForm.vatRate" min="0" max="1" step="0.01"></label>
+                      <label>Credit terms<input type="number" name="paymentTermsDays" [(ngModel)]="defaultSettingsForm.paymentTermsDays" min="0"></label>
+                    </div>
+                    <label class="check-row"><input type="checkbox" name="lowStockAlerts" [(ngModel)]="defaultSettingsForm.lowStockAlerts"> แจ้งเตือน stock ต่ำ</label>
+                    <label class="check-row"><input type="checkbox" name="lineNotifications" [(ngModel)]="defaultSettingsForm.lineNotifications"> เปิด LINE notification</label>
+                    <label class="check-row"><input type="checkbox" name="emailNotifications" [(ngModel)]="defaultSettingsForm.emailNotifications"> เปิด Email notification</label>
+                    <button pButton type="submit" icon="pi pi-save" label="บันทึกค่าเริ่มต้น" [loading]="settingsSaving()"></button>
+                  </form>
+                </section>
+
+                <section class="settings-grid">
+                  <article class="settings-card">
+                    <div class="panel-heading compact"><div><h2>สาขา</h2><p>{{ workspace.branches.length }} branch</p></div></div>
+                    <div class="data-table-wrap">
+                      <table>
+                        <thead><tr><th>รหัส</th><th>ชื่อ</th><th>เลขสาขาภาษี</th><th>สถานะ</th></tr></thead>
+                        <tbody>
+                          @for (branch of workspace.branches; track branch.id) {
+                            <tr><td>{{ branch.code }}</td><td>{{ branch.name }}</td><td>{{ branch.taxBranchNumber }}</td><td>{{ branch.headOffice ? 'สำนักงานใหญ่' : 'สาขา' }}</td></tr>
+                          }
+                        </tbody>
+                      </table>
+                    </div>
+                  </article>
+                  <form class="settings-card" (ngSubmit)="createAdminUser()">
+                    <div class="panel-heading compact"><div><h2>เพิ่มผู้ใช้</h2><p>Local login + RBAC membership</p></div></div>
+                    @if (userAdminError()) { <p class="login-error">{{ userAdminError() }}</p> }
+                    <div class="form-grid">
+                      <label>อีเมล<input name="adminUserEmail" type="email" [(ngModel)]="userAdminForm.email" required maxlength="320"></label>
+                      <label>ชื่อผู้ใช้<input name="adminUserDisplayName" [(ngModel)]="userAdminForm.displayName" required maxlength="255"></label>
+                      <label>รหัสผ่านเริ่มต้น<input name="adminUserPassword" type="password" [(ngModel)]="userAdminForm.password" required minlength="8" maxlength="72"></label>
+                      <label>Locale<input name="adminUserLocale" [(ngModel)]="userAdminForm.preferredLocale" required maxlength="15"></label>
+                      <label>Role
+                        <select name="adminUserRole" [(ngModel)]="userAdminForm.roleId" required>
+                          @for (role of adminRoles(); track role.id) {
+                            <option [value]="role.id">{{ role.name }} ({{ role.code }}) · {{ role.permissionCount }} permissions</option>
+                          }
+                        </select>
+                      </label>
+                      <label>Branch
+                        <select name="adminUserBranch" [(ngModel)]="userAdminForm.branchId">
+                          <option value="">ทุกสาขา</option>
+                          @for (branch of workspace.branches; track branch.id) {
+                            <option [value]="branch.id">{{ branch.name }} ({{ branch.code }})</option>
+                          }
+                        </select>
+                      </label>
+                    </div>
+                    <button pButton type="submit" icon="pi pi-user-plus" label="สร้างผู้ใช้" [loading]="userAdminSaving()"></button>
+                  </form>
+                </section>
+
+                <section class="settings-grid">
+                  <article class="settings-card user-management-card">
+                    <div class="panel-heading compact"><div><h2>ผู้ใช้และสิทธิ์</h2><p>{{ workspace.users.length }} membership</p></div></div>
+                    <div class="data-table-wrap">
+                      <table>
+                        <thead><tr><th>ผู้ใช้</th><th>Role</th><th>Branch</th><th>Status</th><th>MFA</th><th>Login ล่าสุด</th><th></th></tr></thead>
+                        <tbody>
+                          @for (user of workspace.users; track user.membershipId) {
+                            <tr>
+                              <td>{{ user.displayName }}<br><small>{{ user.email }}</small></td>
+                              <td>{{ user.roleName }}</td>
+                              <td>{{ user.branchCode || 'ทุกสาขา' }}</td>
+                              <td>{{ user.membershipStatus }}<br><small>User: {{ user.status }}</small></td>
+                              <td>{{ user.mfaEnrolled ? 'Enabled' : 'Not enrolled' }}</td>
+                              <td>{{ user.lastLoginAt ? (user.lastLoginAt | date:'d MMM y HH:mm':'Asia/Bangkok':'th-TH') : '-' }}</td>
+                              <td class="row-actions">
+                                @if (user.membershipStatus === 'ACTIVE') {
+                                  <button pButton text size="small" type="button" icon="pi pi-ban" label="Suspend"
+                                          [disabled]="userAdminSaving()" (click)="setMembershipStatus(user, 'SUSPENDED')"></button>
+                                } @else {
+                                  <button pButton text size="small" type="button" icon="pi pi-check" label="Activate"
+                                          [disabled]="userAdminSaving()" (click)="setMembershipStatus(user, 'ACTIVE')"></button>
+                                }
+                              </td>
+                            </tr>
+                          }
+                        </tbody>
+                      </table>
+                    </div>
+                  </article>
+                </section>
+
+                <article class="panel settings-panel">
+                  <div class="panel-heading"><div><h2>Audit Trail ล่าสุด</h2><p>กิจกรรมระบบที่บันทึกผ่าน AuditService</p></div></div>
+                  <div class="timeline-list">
+                    @for (audit of workspace.auditLogs; track audit.id) {
+                      <div class="timeline-item">
+                        <span class="timeline-dot"></span>
+                        <div>
+                          <strong>{{ audit.action }}</strong>
+                          <p>{{ audit.resourceType }} · {{ audit.actor }}</p>
+                          <small>{{ audit.occurredAt | date:'d MMM y HH:mm':'Asia/Bangkok':'th-TH' }}</small>
+                        </div>
+                      </div>
+                    } @empty {
+                      <div class="empty-state"><i class="pi pi-history"></i><p>ยังไม่มี audit log</p></div>
+                    }
+                  </div>
+                </article>
+              }
+            </article>
+          }
+          @if (activeModule() === 'help') {
+            <article class="panel help-panel">
+              <div class="panel-heading">
+                <div><h2>Help Center</h2><p>คู่มือใช้งานตาม workflow จริงของ BusinessFlow ERP Thailand</p></div>
+                <p-tag value="Local Guide" severity="info"></p-tag>
+              </div>
+              <div class="help-grid">
+                <article class="help-card"><i class="pi pi-building"></i><h3>เริ่มต้นใช้งาน</h3><p>ตั้งค่าบริษัท สาขา ผู้ใช้ สิทธิ์ และค่าเริ่มต้น VAT/payment terms ในเมนูตั้งค่า</p><button pButton text label="ไปที่ตั้งค่า" (click)="selectModule('settings')"></button></article>
+                <article class="help-card"><i class="pi pi-shopping-cart"></i><h3>ขาย → Invoice → รับชำระ</h3><p>สร้างคำสั่งขาย ยืนยัน สร้าง invoice ออกใบกำกับภาษี และรับชำระเพื่อสร้าง receipt/accounting posting</p><button pButton text label="ไปที่งานขาย" (click)="selectModule('sales')"></button></article>
+                <article class="help-card"><i class="pi pi-receipt"></i><h3>ซื้อ → VAT ซื้อ</h3><p>สร้างใบสั่งซื้อ อนุมัติ สร้าง purchase invoice บันทึกใบกำกับภาษีซื้อ และจ่ายเงินผู้จำหน่าย</p><button pButton text label="ไปที่งานซื้อ" (click)="selectModule('purchases')"></button></article>
+                <article class="help-card"><i class="pi pi-sparkles"></i><h3>ผู้ช่วยธุรกิจ</h3><p>ถามกำไร VAT เอกสารไม่ครบ สินค้าใกล้หมด และสแกนความเสี่ยงจากข้อมูลจริง</p><button pButton text label="ไปที่ผู้ช่วย" (click)="selectModule('assistant')"></button></article>
+              </div>
+              <p class="report-note">หมายเหตุด้านภาษี: ระบบช่วยเตรียมข้อมูลและรายงานเท่านั้น ไม่ถือว่าเป็นการรับรองความถูกต้องตามกฎหมายโดยอัตโนมัติ ควรตรวจสอบกับผู้ทำบัญชี/ที่ปรึกษาภาษีก่อนยื่นจริง</p>
+            </article>
+          }
+          @if (supportsMasterData()) {
+            <article class="panel master-panel">
+              <div class="panel-heading">
+                <div><h2>ข้อมูล{{ masterDataTitle() }}</h2><p>ค้นหา แก้ไข และปิดใช้งานข้อมูลหลัก</p></div>
+                <button pButton icon="pi pi-plus" [label]="'เพิ่ม' + masterDataTitle()"
+                        (click)="openCreate()"></button>
+              </div>
+              <div class="data-table-wrap">
+                <table>
+                  <thead><tr><th>รหัส</th><th>ชื่อ</th><th>ข้อมูลเพิ่มเติม</th><th>จัดการ</th></tr></thead>
+                  <tbody>
+                    @for (record of masterRecords(); track record.id) {
+                      <tr>
+                        <td>{{ record.code ?? record.sku }}</td>
+                        <td>{{ record.name }}</td>
+                        <td>
+                          @if (activeModule() === 'inventory') {
+                            {{ record.salePrice | currency:'THB':'symbol-narrow':'1.0-2' }} · {{ record.unitCode }}
+                          } @else {
+                            {{ record.taxId || record.email || '-' }}
+                          }
+                        </td>
+                        <td class="row-actions">
+                          <button pButton text icon="pi pi-pencil" aria-label="แก้ไข"
+                                  (click)="openEdit(record)"></button>
+                          <button pButton text severity="danger" icon="pi pi-trash"
+                                  aria-label="ปิดใช้งาน" (click)="archiveMasterData(record)"></button>
+                        </td>
+                      </tr>
+                    } @empty {
+                      <tr><td colspan="4">ยังไม่มีข้อมูล</td></tr>
+                    }
+                  </tbody>
+                </table>
+              </div>
+            </article>
+          }
+          <article class="panel data-panel">
+            <div class="panel-heading">
+              <div><h2>รายการล่าสุด</h2><p>แสดงสูงสุด 20 รายการ</p></div>
+              <button pButton text icon="pi pi-refresh" label="รีเฟรช"
+                      (click)="selectModule(activeModule())"></button>
+            </div>
+            @if ((moduleOverview()?.rows?.length ?? 0) > 0) {
+              <div class="data-table-wrap">
+                <table>
+                  <thead><tr>
+                    @for (column of moduleOverview()?.columns ?? []; track column.key) {
+                      <th>{{ column.label }}</th>
+                    }
+                    @if (supportsOrderEntry()) { <th>จัดการ</th> }
+                  </tr></thead>
+                  <tbody>
+                    @for (row of moduleOverview()?.rows ?? []; track $index) {
+                      <tr>
+                        @for (column of moduleOverview()?.columns ?? []; track column.key) {
+                          <td>{{ row[column.key] }}</td>
+                        }
+                        @if (supportsOrderEntry()) {
+                          <td>
+                            @if (canTransitionOrder(row)) {
+                              <button pButton text size="small" icon="pi pi-check"
+                                      [label]="transitionLabel()"
+                                      [loading]="transitioningOrderId() === row['id']"
+                                      (click)="transitionOrder(row)"></button>
+                            } @else if (canCreateInvoiceFromOrder(row)) {
+                              <button pButton text size="small" icon="pi pi-file-edit"
+                                      label="สร้าง Invoice"
+                                      [loading]="billingSavingId() === row['id']"
+                                      (click)="createInvoiceFromOrder(row)"></button>
+                            } @else if (canCreatePurchaseInvoiceFromOrder(row)) {
+                              <button pButton text size="small" icon="pi pi-file-edit"
+                                      label="สร้าง Purchase Invoice"
+                                      [loading]="purchaseBillingSavingId() === row['id']"
+                                      (click)="createPurchaseInvoiceFromOrder(row)"></button>
+                            } @else {
+                              <span class="muted-text">-</span>
+                            }
+                          </td>
+                        }
+                      </tr>
+                    }
+                  </tbody>
+                </table>
+              </div>
+            } @else {
+              <div class="empty-state"><i class="pi pi-inbox"></i><p>ยังไม่มีรายการในโมดูลนี้</p></div>
+            }
+          </article>
+        </section>
+      }
+    </main>
+  </section>
+</div>
+@if (editorOpen()) {
+  <div class="dialog-backdrop" (click)="editorOpen.set(false)">
+    <section class="editor-dialog" (click)="$event.stopPropagation()" role="dialog" aria-modal="true">
+      <div class="panel-heading">
+        <div><h2>{{ editingId ? 'แก้ไข' : 'เพิ่ม' }}{{ masterDataTitle() }}</h2><p>ข้อมูลจะถูกบันทึกในบริษัทปัจจุบัน</p></div>
+        <button pButton text rounded icon="pi pi-times" aria-label="ปิด"
+                (click)="editorOpen.set(false)"></button>
+      </div>
+      <form (ngSubmit)="saveMasterData()">
+        <label>{{ activeModule() === 'inventory' ? 'SKU' : 'รหัส' }}
+          <input name="code" [(ngModel)]="masterForm.code" required maxlength="80">
+        </label>
+        <label>ชื่อ<input name="name" [(ngModel)]="masterForm.name" required maxlength="255"></label>
+        @if (activeModule() === 'inventory') {
+          <div class="form-grid">
+            <label>หน่วย<input name="unitCode" [(ngModel)]="masterForm.unitCode" required></label>
+            <label>ราคาขาย<input type="number" name="salePrice" [(ngModel)]="masterForm.salePrice" min="0" step="0.01"></label>
+            <label>ต้นทุน<input type="number" name="standardCost" [(ngModel)]="masterForm.standardCost" min="0" step="0.01"></label>
+            <label>Stock ขั้นต่ำ<input type="number" name="minimumStock" [(ngModel)]="masterForm.minimumStock" min="0" step="0.01"></label>
+          </div>
+        } @else {
+          <label>เลขประจำตัวผู้เสียภาษี<input name="taxId" [(ngModel)]="masterForm.taxId" maxlength="13"></label>
+          <div class="form-grid">
+            <label>อีเมล<input type="email" name="email" [(ngModel)]="masterForm.email"></label>
+            <label>โทรศัพท์<input name="phone" [(ngModel)]="masterForm.phone"></label>
+          </div>
+        }
+        @if (editorError()) { <p class="login-error">{{ editorError() }}</p> }
+        <div class="dialog-actions">
+          <button pButton type="button" outlined label="ยกเลิก" (click)="editorOpen.set(false)"></button>
+          <button pButton type="submit" icon="pi pi-save" label="บันทึก" [loading]="saving()"></button>
+        </div>
+      </form>
+    </section>
+  </div>
+}
+@if (orderEditorOpen()) {
+  <div class="dialog-backdrop" (click)="orderEditorOpen.set(false)">
+    <section class="editor-dialog order-dialog" (click)="$event.stopPropagation()" role="dialog" aria-modal="true">
+      <div class="panel-heading">
+        <div><h2>สร้าง{{ orderTitle() }}</h2><p>บันทึกเข้าโมดูล{{ orderMode() === 'sales' ? 'ขาย' : 'ซื้อ' }}และคำนวณ VAT ทันที</p></div>
+        <button pButton text rounded icon="pi pi-times" aria-label="ปิด"
+                (click)="orderEditorOpen.set(false)"></button>
+      </div>
+      <form (ngSubmit)="saveOrder()">
+        <div class="form-grid">
+          <label>สาขา
+            <select name="branchId" [(ngModel)]="orderForm.branchId" required>
+              @for (branch of branches(); track branch.id) {
+                <option [value]="branch.id">{{ branch.code }} · {{ branch.name }}</option>
+              }
+            </select>
+          </label>
+          <label>{{ counterpartyTitle() }}
+            <select name="counterpartyId" [(ngModel)]="orderForm.counterpartyId" required>
+              <option value="">เลือก{{ counterpartyTitle() }}</option>
+              @for (party of counterparties(); track party.id) {
+                <option [value]="party.id">{{ party.code }} · {{ party.name }}</option>
+              }
+            </select>
+          </label>
+          <label>วันที่เอกสาร<input type="date" name="orderDate" [(ngModel)]="orderForm.orderDate" required></label>
+          @if (orderMode() === 'purchases') {
+            <label>วันที่คาดว่าจะได้รับ<input type="date" name="expectedDate" [(ngModel)]="orderForm.expectedDate"></label>
+          }
+        </div>
+
+        <div class="order-lines">
+          <div class="panel-heading compact">
+            <div><h2>รายการสินค้า</h2><p>เลือกสินค้า หรือกรอกรายละเอียดรายการเอง</p></div>
+            <button pButton type="button" text icon="pi pi-plus" label="เพิ่มแถว"
+                    (click)="addOrderLine()"></button>
+          </div>
+          @for (line of orderForm.items; track $index; let i = $index) {
+            <div class="order-line">
+              <label>สินค้า
+                <select [name]="'product' + i" [(ngModel)]="line.productId"
+                        (ngModelChange)="onProductChanged(line)">
+                  <option value="">ไม่ผูกสินค้า</option>
+                  @for (product of products(); track product.id) {
+                    <option [value]="product.id">{{ product.sku }} · {{ product.name }}</option>
+                  }
+                </select>
+              </label>
+              <label class="description-field">รายละเอียด
+                <input [name]="'description' + i" [(ngModel)]="line.description" required maxlength="1000">
+              </label>
+              <label>จำนวน
+                <input type="number" [name]="'quantity' + i" [(ngModel)]="line.quantity" min="0.0001" step="0.0001" required>
+              </label>
+              <label>ราคา/หน่วย
+                <input type="number" [name]="'unitPrice' + i" [(ngModel)]="line.unitPrice" min="0" step="0.01" required>
+              </label>
+              <label>VAT
+                <select [name]="'vatRate' + i" [(ngModel)]="line.vatRate">
+                  <option [ngValue]="0.07">7%</option>
+                  <option [ngValue]="0">0%</option>
+                </select>
+              </label>
+              <button pButton type="button" text severity="danger" icon="pi pi-trash"
+                      aria-label="ลบรายการ" (click)="removeOrderLine(i)"
+                      [disabled]="orderForm.items.length === 1"></button>
+            </div>
+          }
+        </div>
+
+        <div class="order-summary">
+          <span><small>Subtotal</small><strong>{{ orderSubtotal() | currency:'THB':'symbol-narrow':'1.2-2' }}</strong></span>
+          <span><small>VAT</small><strong>{{ orderVat() | currency:'THB':'symbol-narrow':'1.2-2' }}</strong></span>
+          <span><small>Total</small><strong>{{ orderTotal() | currency:'THB':'symbol-narrow':'1.2-2' }}</strong></span>
+        </div>
+
+        @if (orderError()) { <p class="login-error">{{ orderError() }}</p> }
+        <div class="dialog-actions">
+          <button pButton type="button" outlined label="ยกเลิก" (click)="orderEditorOpen.set(false)"></button>
+          <button pButton type="submit" icon="pi pi-save" [label]="'บันทึก' + orderTitle()"
+                  [loading]="orderSaving()"></button>
+        </div>
+      </form>
+    </section>
+  </div>
+}
+@if (paymentDialogOpen()) {
+  <div class="dialog-backdrop" (click)="paymentDialogOpen.set(false)">
+    <section class="editor-dialog payment-dialog" (click)="$event.stopPropagation()" role="dialog" aria-modal="true">
+      <div class="panel-heading">
+        <div>
+          <h2>รับชำระเงิน</h2>
+          <p>{{ selectedInvoice()?.number }} · คงค้าง {{ selectedInvoice() ? (outstanding(selectedInvoice()!) | currency:'THB':'symbol-narrow':'1.2-2') : '' }}</p>
+        </div>
+        <button pButton text rounded icon="pi pi-times" aria-label="ปิด"
+                (click)="paymentDialogOpen.set(false)"></button>
+      </div>
+      <form (ngSubmit)="receivePayment()">
+        <div class="form-grid">
+          <label>ยอดรับชำระ
+            <input type="number" name="paymentAmount" [(ngModel)]="paymentForm.amount" min="0.01" step="0.01" required>
+          </label>
+          <label>วันที่รับชำระ
+            <input type="date" name="paymentDate" [(ngModel)]="paymentForm.paymentDate" required>
+          </label>
+          <label>วิธีชำระ
+            <select name="paymentMethod" [(ngModel)]="paymentForm.method">
+              <option value="BANK_TRANSFER">โอนธนาคาร</option>
+              <option value="PROMPTPAY">PromptPay</option>
+              <option value="CASH">เงินสด</option>
+              <option value="CARD">บัตร</option>
+              <option value="CHEQUE">เช็ค</option>
+              <option value="OTHER">อื่น ๆ</option>
+            </select>
+          </label>
+          <label>เลขอ้างอิงธนาคาร
+            <input name="bankReference" [(ngModel)]="paymentForm.bankReference" maxlength="255">
+          </label>
+        </div>
+        @if (billingError()) { <p class="login-error">{{ billingError() }}</p> }
+        <div class="dialog-actions">
+          <button pButton type="button" outlined label="ยกเลิก" (click)="paymentDialogOpen.set(false)"></button>
+          <button pButton type="submit" icon="pi pi-save" label="รับชำระและออกใบเสร็จ"
+                  [loading]="billingSavingId() === selectedInvoice()?.id"></button>
+        </div>
+      </form>
+    </section>
+  </div>
+}
+@if (supplierPaymentDialogOpen()) {
+  <div class="dialog-backdrop" (click)="supplierPaymentDialogOpen.set(false)">
+    <section class="editor-dialog payment-dialog" (click)="$event.stopPropagation()" role="dialog" aria-modal="true">
+      <div class="panel-heading">
+        <div>
+          <h2>จ่ายเงินผู้จำหน่าย</h2>
+          <p>{{ selectedPurchaseInvoice()?.number }} · คงค้าง {{ selectedPurchaseInvoice() ? (purchaseOutstanding(selectedPurchaseInvoice()!) | currency:'THB':'symbol-narrow':'1.2-2') : '' }}</p>
+        </div>
+        <button pButton text rounded icon="pi pi-times" aria-label="ปิด"
+                (click)="supplierPaymentDialogOpen.set(false)"></button>
+      </div>
+      <form (ngSubmit)="paySupplier()">
+        <div class="form-grid">
+          <label>ยอดจ่าย
+            <input type="number" name="supplierPaymentAmount" [(ngModel)]="supplierPaymentForm.amount" min="0.01" step="0.01" required>
+          </label>
+          <label>วันที่จ่าย
+            <input type="date" name="supplierPaymentDate" [(ngModel)]="supplierPaymentForm.paymentDate" required>
+          </label>
+          <label>วิธีชำระ
+            <select name="supplierPaymentMethod" [(ngModel)]="supplierPaymentForm.method">
+              <option value="BANK_TRANSFER">โอนธนาคาร</option>
+              <option value="PROMPTPAY">PromptPay</option>
+              <option value="CASH">เงินสด</option>
+              <option value="CARD">บัตร</option>
+              <option value="CHEQUE">เช็ค</option>
+              <option value="OTHER">อื่น ๆ</option>
+            </select>
+          </label>
+          <label>เลขอ้างอิงธนาคาร
+            <input name="supplierBankReference" [(ngModel)]="supplierPaymentForm.bankReference" maxlength="255">
+          </label>
+        </div>
+        @if (purchaseBillingError()) { <p class="login-error">{{ purchaseBillingError() }}</p> }
+        <div class="dialog-actions">
+          <button pButton type="button" outlined label="ยกเลิก" (click)="supplierPaymentDialogOpen.set(false)"></button>
+          <button pButton type="submit" icon="pi pi-save" label="จ่ายเงิน"
+                  [loading]="purchaseBillingSavingId() === selectedPurchaseInvoice()?.id"></button>
+        </div>
+      </form>
+    </section>
+  </div>
+}
+}
